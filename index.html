@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Penguin Grenade Blitz</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="popups-layer"></div>
+
+  <div id="ui-root">
+    <!-- TOP HUD -->
+    <div id="hud-top" class="hud-top hidden">
+      <div class="hud-cluster">
+        <div class="hud-pill" aria-label="Glacier Integrity">
+          <div class="hud-score-col">
+            <span class="hud-label">Glacier</span>
+            <div id="hearts-row" class="hearts-row"></div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div class="hud-score-col">
+            <span class="hud-label">Wave</span>
+            <span id="hud-wave" class="hud-value">1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster">
+        <div id="combo-badge" class="combo-badge inactive">
+          <span id="combo-text" class="combo-text">x2</span>
+          <div class="combo-bar-track">
+            <div id="combo-bar-fill" class="combo-bar-fill"></div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div class="hud-score-col">
+            <span class="hud-label">Score</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+        </div>
+        <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- BOTTOM HINT -->
+    <div id="hud-bottom" class="hud-bottom hidden">
+      <div id="control-hint" class="control-hint">Aim with mouse • Click or hold to lob cluster snow-grenades!</div>
+    </div>
+  </div>
+
+  <div id="wave-banner" class="wave-banner">WAVE 1</div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="modal-card">
+      <h1 class="game-title">PENGUIN<br><span>GRENADE BLITZ</span></h1>
+      <p class="subtitle">Defend the Antarctic ledge! Lob explosive cluster snow-grenades to blast marauding orcas into chain reactions.</p>
+      <div class="tips-row">
+        <span id="title-tip-aim" class="tip-chip">🎯 Aim &amp; Click to Lob</span>
+        <span class="tip-chip">💥 3x Cluster Mini-Blasts</span>
+        <span class="tip-chip">🔥 Chain Hits for Combos</span>
+      </div>
+      <button id="start-btn" class="primary-btn" type="button" data-gate="loading" disabled>LOADING...</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER OVERLAY -->
+  <div id="gameover-overlay" class="overlay-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="game-title" style="font-size: clamp(30px, 5vw, 44px);">GLACIER <span>BREACHED!</span></h2>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="hud-label">Final Score</span>
+          <span id="go-score" class="hud-value">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Best Score</span>
+          <span id="go-best" class="hud-value">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Wave Reached</span>
+          <span id="go-wave" class="hud-value">1</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Max Combo</span>
+          <span id="go-combo" class="hud-value">x1</span>
+        </div>
+      </div>
+      <button id="restart-btn" class="primary-btn" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+</body>
+</html>
