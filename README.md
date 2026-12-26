@@ -4,6 +4,8 @@ A 3D arcade defence game that runs in the browser. You are a goggled penguin on 
 
 Built with **TypeScript** and **Three.js**. There is no backend and nothing to install.
 
+**▶️ [Play it live](https://penguingame-blond.vercel.app)**
+
 ![Gameplay: the penguin aiming at an incoming orca in wave 1](docs/screenshot.jpg)
 
 ## Contents
@@ -274,6 +276,8 @@ The running game is exposed as `window.game` in the browser console, which is us
 | `game.triggerGameOverForTest()` | Jump to the game over screen |
 
 ## Deployment
+
+Live site: <https://penguingame-blond.vercel.app>
 
 The site is static, so Vercel serves the repository as it is with no build step. [`vercel.json`](vercel.json) holds the settings.
 
