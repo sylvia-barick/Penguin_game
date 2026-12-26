@@ -443,6 +443,62 @@
       color: #ffe866;
     }
 
+    /* Mobile & narrow viewport adjustments */
+    @media (max-width: 640px) {
+      #ui-root {
+        padding:
+          max(10px, env(safe-area-inset-top))
+          max(10px, env(safe-area-inset-right))
+          max(10px, env(safe-area-inset-bottom))
+          max(10px, env(safe-area-inset-left));
+      }
+      .hud-pill {
+        padding: 5px 10px;
+        border-radius: 12px;
+      }
+      .hud-value {
+        font-size: 19px;
+      }
+      .hud-label {
+        font-size: 11px;
+      }
+      .heart-pip {
+        width: 18px;
+        height: 18px;
+        font-size: 15px;
+      }
+      .combo-badge {
+        min-width: 78px;
+        padding: 4px 10px;
+      }
+      .combo-text {
+        font-size: 18px;
+      }
+      .wave-banner {
+        font-size: 20px;
+        top: 74px;
+        padding: 8px 18px;
+      }
+      .modal-card {
+        padding: 20px 18px;
+        gap: 11px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .modal-card {
+        padding: 14px 20px;
+        gap: 8px;
+      }
+      .game-title {
+        font-size: 32px;
+      }
+      .primary-btn {
+        font-size: 22px;
+        padding: 9px 30px;
+        min-height: 46px;
+      }
+    }
   </style>
 </head>
 <body>
