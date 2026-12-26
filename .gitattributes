@@ -1,0 +1,7 @@
+* text=auto
+*.glb binary
+*.mp3 binary
+*.wav binary
+*.ttf binary
+*.jpg binary
+dist/** linguist-generated
