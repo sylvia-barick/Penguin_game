@@ -335,3 +335,327 @@ export class GrenadeManager {
     return detonations;
   }
 }
+
+// ==============================================================================
+// 3. ORCA ENEMY MANAGER (Waves, swimming patterns, hit flash, cartoony launch)
+// ==============================================================================
+export interface OrcaEntity {
+  id: number;
+  active: boolean;
+  dying: boolean;
+  type: OrcaType;
+  mesh: THREE.Object3D;
+  tailPivot: THREE.Object3D | null;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  baseX: number;
+  weaveAmp: number;
+  weaveFreq: number;
+  phase: number;
+  hitRadius: number;
+  points: number;
+  flashTimer: number;
+  deathTimer: number;
+  scale: number;
+  materials: THREE.MeshStandardMaterial[];
+  baseEmissiveHex: number;
+}
+
+export interface OrcaHitResult {
+  orcaId: number;
+  killed: boolean;
+  points: number;
+  type: OrcaType;
+  x: number;
+  y: number;
+  z: number;
+  isLeaderChain: boolean;
+}
+
+export class OrcaManager {
+  private readonly pool: OrcaEntity[] = [];
+  private nextId = 1;
+
+  constructor(scene: THREE.Scene, orcaTemplate: THREE.Group) {
+    for (let i = 0; i < 24; i++) {
+      const mesh = orcaTemplate.clone(true);
+      mesh.visible = false;
+      const materials: THREE.MeshStandardMaterial[] = [];
+      mesh.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh) {
+          const m = c as THREE.Mesh;
+          m.castShadow = true;
+          m.receiveShadow = true;
+          // Clone material per pooled orca once at startup so hit flashes don't affect others
+          if (Array.isArray(m.material)) {
+            m.material = m.material.map((mat) => {
+              const cloned = (mat as THREE.MeshStandardMaterial).clone();
+              materials.push(cloned);
+              return cloned;
+            });
+          } else {
+            const cloned = (m.material as THREE.MeshStandardMaterial).clone();
+            m.material = cloned;
+            materials.push(cloned);
+          }
+        }
+      });
+      const tailPivot = mesh.getObjectByName('TailPivot') ?? null;
+      scene.add(mesh);
+
+      this.pool.push({
+        id: 0,
+        active: false,
+        dying: false,
+        type: 'scout',
+        mesh,
+        tailPivot,
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        hp: 1,
+        maxHp: 1,
+        speed: 4,
+        baseX: 0,
+        weaveAmp: 2,
+        weaveFreq: 1.5,
+        phase: 0,
+        hitRadius: 2.0,
+        points: 100,
+        flashTimer: 0,
+        deathTimer: 0,
+        scale: 1,
+        materials,
+        baseEmissiveHex: 0x000000,
+      });
+    }
+  }
+
+  public get activeLivingCount(): number {
+    let n = 0;
+    for (const o of this.pool) if (o.active && !o.dying) n++;
+    return n;
+  }
+
+  public getLivingPositions(): Array<{ id: number; x: number; z: number; type: OrcaType }> {
+    const out: Array<{ id: number; x: number; z: number; type: OrcaType }> = [];
+    for (const o of this.pool) {
+      if (o.active && !o.dying) {
+        out.push({ id: o.id, x: o.pos.x, z: o.pos.z, type: o.type });
+      }
+    }
+    return out;
+  }
+
+  public clearAll() {
+    for (const o of this.pool) {
+      o.active = false;
+      o.dying = false;
+      o.mesh.visible = false;
+    }
+  }
+
+  public spawn(type: OrcaType, wave: number): boolean {
+    const o = this.pool.find((item) => !item.active);
+    if (!o) return false;
+
+    const waveBoost = 1 + (wave - 1) * 0.085;
+    o.id = this.nextId++;
+    o.active = true;
+    o.dying = false;
+    o.type = type;
+    o.flashTimer = 0;
+    o.deathTimer = 0;
+    o.phase = Math.random() * Math.PI * 2;
+
+    const spawnX = (Math.random() - 0.5) * 28;
+    const spawnZ = -35 - Math.random() * 8;
+    o.baseX = Math.max(-13, Math.min(13, spawnX));
+    o.pos.set(o.baseX, WATER_Y - 0.35, spawnZ);
+    o.vel.set(0, 0, 0);
+
+    if (type === 'scout') {
+      o.hp = 1;
+      o.maxHp = 1;
+      o.speed = (3.6 + Math.random() * 0.9) * waveBoost;
+      o.weaveAmp = 2.4 + Math.random() * 1.4;
+      o.weaveFreq = 1.1 + Math.random() * 0.4;
+      o.scale = 1.05;
+      o.hitRadius = 2.05;
+      o.points = 100;
+      o.baseEmissiveHex = 0x000000;
+    } else if (type === 'weaver') {
+      o.hp = 1;
+      o.maxHp = 1;
+      o.speed = (4.3 + Math.random() * 0.9) * waveBoost;
+      o.weaveAmp = 5.0 + Math.random() * 2.0;
+      o.weaveFreq = 1.8 + Math.random() * 0.5;
+      o.scale = 0.96;
+      o.hitRadius = 1.95;
+      o.points = 140;
+      o.baseEmissiveHex = 0x052038;
+    } else if (type === 'charger') {
+      o.hp = 2;
+      o.maxHp = 2;
+      o.speed = (4.9 + Math.random() * 0.7) * waveBoost;
+      o.weaveAmp = 0.8;
+      o.weaveFreq = 0.9;
+      o.scale = 1.24;
+      o.hitRadius = 2.35;
+      o.points = 220;
+      o.baseEmissiveHex = 0x3b0904;
+    } else {
+      // Pod leader
+      o.hp = 3;
+      o.maxHp = 3;
+      o.speed = (3.3 + Math.random() * 0.5) * waveBoost;
+      o.weaveAmp = 2.0;
+      o.weaveFreq = 0.9;
+      o.scale = 1.52;
+      o.hitRadius = 2.85;
+      o.points = 400;
+      o.baseEmissiveHex = 0x3a2400;
+    }
+
+    for (const mat of o.materials) {
+      mat.emissive.setHex(o.baseEmissiveHex);
+      mat.emissiveIntensity = o.baseEmissiveHex === 0 ? 0 : 0.45;
+    }
+
+    o.mesh.position.copy(o.pos);
+    o.mesh.rotation.set(0, Math.PI, 0); // Facing +Z toward the glacier ledge
+    o.mesh.scale.setScalar(o.scale);
+    o.mesh.visible = true;
+    return true;
+  }
+
+  public checkDirectHit(pos: THREE.Vector3, radius: number): number | undefined {
+    for (const o of this.pool) {
+      if (!o.active || o.dying) continue;
+      const dx = o.pos.x - pos.x;
+      const dz = o.pos.z - pos.z;
+      const dy = (o.pos.y + 0.85 * o.scale) - pos.y;
+      const r = o.hitRadius + radius;
+      if (dx * dx + dz * dz <= r * r && Math.abs(dy) <= 2.1 * o.scale) {
+        return o.id;
+      }
+    }
+    return undefined;
+  }
+
+  public applyBlast(
+    bx: number,
+    bz: number,
+    radius: number,
+    damage: number
+  ): OrcaHitResult[] {
+    const hits: OrcaHitResult[] = [];
+    for (const o of this.pool) {
+      if (!o.active || o.dying) continue;
+      const dx = o.pos.x - bx;
+      const dz = o.pos.z - bz;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= radius + o.hitRadius * 0.72) {
+        o.hp -= damage;
+        o.flashTimer = 0.16;
+        const killed = o.hp <= 0;
+        if (killed) {
+          o.dying = true;
+          o.deathTimer = 0;
+          const pushAng = Math.atan2(dz, dx);
+          o.vel.set(Math.cos(pushAng) * 7.5, 13.5 + Math.random() * 4, Math.sin(pushAng) * 7.5 - 3);
+        } else {
+          // Knockback slightly away from ledge
+          o.pos.z -= 1.6;
+        }
+        hits.push({
+          orcaId: o.id,
+          killed,
+          points: o.points,
+          type: o.type,
+          x: o.pos.x,
+          y: o.pos.y + 1.5 * o.scale,
+          z: o.pos.z,
+          isLeaderChain: killed && o.type === 'leader',
+        });
+      }
+    }
+    return hits;
+  }
+
+  public update(
+    dt: number,
+    elapsed: number,
+    onBreach: (x: number, z: number) => void
+  ) {
+    for (const o of this.pool) {
+      if (!o.active) continue;
+
+      if (o.dying) {
+        // Cartoony blasted launch & flip into the sky!
+        o.deathTimer += dt;
+        o.vel.y -= 32 * dt;
+        o.pos.addScaledVector(o.vel, dt);
+        o.mesh.position.copy(o.pos);
+        o.mesh.rotation.x += 7.5 * dt;
+        o.mesh.rotation.z += 5.2 * dt;
+        const shrink = Math.max(0.01, 1 - Math.max(0, o.deathTimer - 0.55) * 2.2);
+        o.mesh.scale.setScalar(o.scale * shrink);
+        if (o.deathTimer >= 0.95 || o.pos.y < -5) {
+          o.active = false;
+          o.dying = false;
+          o.mesh.visible = false;
+        }
+        continue;
+      }
+
+      // Swimming motion toward the glacier ledge (+Z)
+      const prevX = o.pos.x;
+      const prevZ = o.pos.z;
+
+      o.pos.z += o.speed * dt;
+      // Gently funnel toward center as they get close to the ledge
+      const funnel = Math.max(0.35, 1 - Math.max(0, (o.pos.z + 18) / 26) * 0.55);
+      const targetX = o.baseX * funnel + Math.sin(elapsed * o.weaveFreq + o.phase) * o.weaveAmp * funnel;
+      o.pos.x += (targetX - o.pos.x) * Math.min(1, dt * 4.5);
+      o.pos.x = Math.max(-16.5, Math.min(16.5, o.pos.x));
+
+      // Bobbing in the Antarctic waves
+      const bob = Math.sin(elapsed * 4.8 + o.phase) * 0.24;
+      o.pos.y = WATER_Y - 0.36 + bob;
+
+      // Orient along velocity vector (model faces -Z at rot.y = 0, so +Z is PI)
+      const vx = o.pos.x - prevX;
+      const vz = Math.max(0.001, o.pos.z - prevZ);
+      const heading = Math.atan2(vx, vz);
+      o.mesh.position.copy(o.pos);
+      o.mesh.rotation.y = Math.PI + heading;
+      o.mesh.rotation.x = Math.sin(elapsed * 4.8 + o.phase) * 0.14;
+      o.mesh.rotation.z = -heading * 0.35;
+
+      // Energetic tail fluke wag
+      if (o.tailPivot) {
+        o.tailPivot.rotation.x = Math.sin(elapsed * 11.5 + o.phase) * 0.42;
+      }
+
+      // Hit flash visual feedback
+      if (o.flashTimer > 0) {
+        o.flashTimer = Math.max(0, o.flashTimer - dt);
+        const f = o.flashTimer / 0.16;
+        for (const mat of o.materials) {
+          mat.emissive.setHex(f > 0 ? 0xffaa33 : o.baseEmissiveHex);
+          mat.emissiveIntensity = f > 0 ? 1.8 * f : (o.baseEmissiveHex === 0 ? 0 : 0.45);
+        }
+      }
+
+      // Breach check when reaching glacier cliff!
+      if (o.pos.z >= LEDGE_FRONT_Z - 1.1) {
+        o.active = false;
+        o.mesh.visible = false;
+        onBreach(o.pos.x, LEDGE_FRONT_Z - 0.6);
+      }
+    }
+  }
+}
